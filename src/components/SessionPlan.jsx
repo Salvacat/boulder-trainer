@@ -11,8 +11,16 @@ import {
   ArrowDown,
   Plus,
 } from "lucide-react";
+import SessionSetup from "./SessionSetup";
+
 export default function SessionPlan({
   sessionItems,
+  draft,
+  onDraftChange,
+  clients,
+  onSchedule,
+  onInsert,
+  onMinutes,
   onRemoveItem,
   onToggleComplete,
   onClearSession,
@@ -50,7 +58,9 @@ export default function SessionPlan({
     }
     if (e.key !== "Tab") return;
     const elements = [
-      ...root.current.querySelectorAll("button:not(:disabled),input"),
+      ...root.current.querySelectorAll(
+        "button:not(:disabled),input,select,textarea,summary",
+      ),
     ].filter((x) => x.getClientRects().length);
     const first = elements[0],
       last = elements.at(-1);
@@ -83,7 +93,7 @@ export default function SessionPlan({
       >
         <header>
           <div>
-            <p className="bt-eyebrow">Ready for the wall</p>
+            <p className="bt-eyebrow">Session builder</p>
             <h2>My session plan</h2>
             <p>
               {completed} of {sessionItems.length} completed
@@ -103,6 +113,14 @@ export default function SessionPlan({
           aria-label="Session completion"
         />
         <div className="bt-plan-content">
+          <SessionSetup
+            items={sessionItems}
+            draft={draft}
+            change={onDraftChange}
+            clients={clients}
+            onSchedule={onSchedule}
+            onInsert={onInsert}
+          />
           {!sessionItems.length && (
             <div className="bt-plan-empty">
               <Plus size={30} />
@@ -140,13 +158,29 @@ export default function SessionPlan({
                         ? "Warm-up"
                         : item.type === "concept"
                           ? "Concept"
-                          : "Drill"}
+                          : item.type === "break"
+                            ? "Break"
+                            : item.type === "activity"
+                              ? "Activity"
+                              : "Exercise"}
                     </span>
                     <h3>{item.title}</h3>
                     <p>{item.focus || item.category}</p>
                   </div>
                 </div>
                 <div className="bt-plan-item-actions">
+                  <label className="cw-minute">
+                    Min{" "}
+                    <input
+                      type="number"
+                      aria-label={`Minutes for ${item.title}`}
+                      min="0"
+                      max="1440"
+                      placeholder="–"
+                      value={item.minutes ?? ""}
+                      onChange={(e) => onMinutes(item.id, e.target.value)}
+                    />
+                  </label>
                   <button
                     disabled={!index}
                     aria-label={`Move ${item.title} up`}
@@ -190,8 +224,7 @@ export default function SessionPlan({
                   </span>
                   <button
                     onClick={() => {
-                      onLoadTemplate(t);
-                      setTemplates(false);
+                      if (onLoadTemplate(t)) setTemplates(false);
                     }}
                   >
                     Load
@@ -213,7 +246,7 @@ export default function SessionPlan({
               onSubmit={(e) => {
                 e.preventDefault();
                 if (!name.trim()) return;
-                onSaveTemplate(name.trim());
+                if (!onSaveTemplate(name.trim())) return;
                 setName("");
                 setSaving(false);
               }}

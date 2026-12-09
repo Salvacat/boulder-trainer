@@ -1,6 +1,6 @@
 # 🧗‍♂️ Boulder Technique Trainer
 
-A mobile-first bouldering and climbing technique trainer web app designed for quick access on your phone.
+A mobile coaching workspace for teaching movement, budgeting sessions and planning with recurring clients.
 
 🔗 **Live App:** [https://salvacat.github.io/boulder-trainer/](https://salvacat.github.io/boulder-trainer/)
 
@@ -28,7 +28,7 @@ This app is configured as a Progressive Web App (PWA) with offline support, app 
 
 ## ✨ Features
 
-- **Stitch UI redesign:** Sessions, Library, Timer and Coach navigation; selectable and bookmarkable technique sessions; saved plans with editable drill order; a responsive desktop sidebar and mobile navigation. The complete body-tension program is selected from Sessions rather than pinned open on the home page.
+- **Coaching workspace.** Concepts link to movement studies and exercises. Library includes bouldering, running and general training. Timer and Clients are available from the main navigation.
 - **Focused timer:** Choose a format first, edit essential times, then train with a large phase-colored clock. Advanced options, workout flow, saved timers, history and gym-display settings remain available without crowding the training view.
 - **Distinct cues:** Work uses a rising two-tone signal, rest uses lower descending tones, round completion uses a crisp double beep, and workout completion uses a three-note chime. Choose sounds, voice, both or silence, with a preview for each phase. Existing voice/mute preferences are preserved. The spoken countdown announces 3, 2, 1 and the next work/rest phase.
 - **9 October 2026 session:** Complete intermediate body-tension, heel-hook and toe-hook program, with 16 reusable drills, coaching cues, one-click session planning and an editable seven-block timer. The 15-minute warm-up and 30-minute finish follow the supplied program; other block durations are suggestions. Original program: [docs/body-tension-2026-10-09.md](docs/body-tension-2026-10-09.md).
@@ -59,6 +59,16 @@ npm run build
 # Check timer behavior
 npm test
 ```
+
+## Coaching workspace
+
+Open a client profile to record observations, draft weekly training blocks or plan a dated session. In the session builder, each activity and break has an editable time allocation. The time ceiling and untimed activities stay visible. A template is reusable. A scheduled session is a snapshot for one client. Reopen that snapshot and choose **Update scheduled session** to update the same record.
+
+The roster uses `boulder_students`. Existing IDs, skills and notes load directly. Scheduled sessions, block drafts and reviewed plans live inside the corresponding record and travel with it in a trainer backup. The working session list uses `boulder_current_session`. Its budget and client/date context use `boulder_session_details`. Save an unfinished session as a template before transferring it via backup.
+
+Teaching collections live in `src/data`. `TeachingLibrary` links existing IDs to preserve favourites and practice logs. Add sport material in `coachingPacks.js`, with stable IDs for concepts and their exercises. Training-block arithmetic and session-budget checks are pure functions in `src/utils`. Draft generation allocates weeks and checks weekly availability. The coach chooses the exercises, loads and progression.
+
+For an offline check, run `npm run build` and `npm run preview`, open the app online once, then reload offline after the service worker installs. The production worker includes the built app shell, styles and scripts. External reference videos and publisher links need a connection.
 
 ## Timer reference and platform limits
 

@@ -6,6 +6,7 @@ import {
 } from "../data/coachingResearch.js";
 export default function DrillResources({ drill }) {
   const resource = DRILL_RESOURCES[drill.id];
+  if (!resource && !drill.isCustom) return null;
   if (!resource)
     return (
       <p className="bt-footnote">
