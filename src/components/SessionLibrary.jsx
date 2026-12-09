@@ -9,6 +9,8 @@ import {
 } from "lucide-react";
 import { TRAINING_SESSIONS } from "../data/sessions";
 export default function SessionLibrary({
+  initialFilter = "all",
+  onBack,
   templates,
   bookmarks,
   onBookmark,
@@ -19,7 +21,7 @@ export default function SessionLibrary({
   onOpenPlan,
   onTeaching,
 }) {
-  const [filter, setFilter] = useState("all");
+  const [filter, setFilter] = useState(initialFilter);
   const sessions = TRAINING_SESSIONS.filter((s) =>
     filter === "teaching"
       ? Boolean(s.coaching)
@@ -31,10 +33,13 @@ export default function SessionLibrary({
   );
   return (
     <div className="bt-page">
+      <button className="bt-back-button" onClick={onBack}>
+        ‹ Back to library
+      </button>
       <div className="bt-page-heading">
-        <p className="bt-eyebrow">Your next session</p>
-        <h1>Make every move count.</h1>
-        <p>Structured drills. Deliberate pacing. Better climbing.</p>
+        <p className="bt-eyebrow">Session library</p>
+        <h1>Sessions & saved plans</h1>
+        <p>Choose a session to teach or reopen a plan you saved.</p>
       </div>
       {planCount > 0 && (
         <button className="bt-continue" onClick={onOpenPlan}>

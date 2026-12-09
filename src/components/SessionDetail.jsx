@@ -8,20 +8,42 @@ export default function SessionDetail({
   onBack,
   onAdd,
   onTime,
+  onUseBlocks,
 }) {
+  const outline = (
+    <section className="cw-panel">
+      <h3>
+        <Clock3 size={18} /> Session outline
+      </h3>
+      <ol className="cw-outline">
+        {session.blocks.map((b, i) => (
+          <li key={i}>
+            <span>{b.title}</span>
+            <strong>{b.minutes} min</strong>
+          </li>
+        ))}
+      </ol>
+      <button className="bt-button bt-primary" onClick={onUseBlocks}>
+        Use this timed outline
+      </button>
+    </section>
+  );
   return (
     <div className="bt-page">
       <button className="bt-back-button" onClick={onBack}>
         <ArrowLeft size={18} />
-        All sessions
+        Back to library
       </button>
       <div className="bt-legacy bt-session-detail">
         {session.id === "body-tension" ? (
-          <BodyTensionSession
-            renderDrill={renderDrill}
-            onAddSession={onAdd}
-            onStartTimer={onTime}
-          />
+          <>
+            <BodyTensionSession
+              renderDrill={renderDrill}
+              onAddSession={onAdd}
+              onStartTimer={onTime}
+            />
+            {outline}
+          </>
         ) : (
           <>
             <div className="bt-detail-heading">
@@ -42,7 +64,7 @@ export default function SessionDetail({
               </div>
               <div className="bt-card-actions">
                 <button className="bt-button bt-primary" onClick={onAdd}>
-                  Add to my plan
+                  Add exercises to plan
                 </button>
                 <button className="bt-button bt-secondary" onClick={onTime}>
                   Time this session
@@ -52,6 +74,7 @@ export default function SessionDetail({
                 Block timings are suggestions. Adjust them before you start.
               </p>
             </div>
+            {outline}
             {session.coaching && <LessonGuide lesson={session.coaching} />}
             <div className="bt-detail-drills">{drills.map(renderDrill)}</div>
           </>

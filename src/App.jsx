@@ -1,9 +1,5 @@
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo, useEffect, lazy, Suspense } from "react";
 import {
-  Search,
-  BookOpen,
-  Dumbbell,
-  Lightbulb,
   ChevronRight,
   ChevronDown,
   Map,
@@ -11,7 +7,6 @@ import {
   AlertTriangle,
   CheckCircle2,
   XCircle,
-  Info,
   Play,
   Star,
   Plus,
@@ -20,16 +15,11 @@ import {
   Users,
   QrCode,
   Cloud,
-  Tag,
-  X,
   ShoppingBag,
   Sparkles,
-  Filter,
-  Check,
-  Award,
 } from "lucide-react";
 
-import { INITIAL_DATABASE, DEFAULT_TAGS } from "./data/initialData";
+import { INITIAL_DATABASE } from "./data/initialData";
 import MovementAtlas from "./components/MovementAtlas";
 import PracticeLog from "./components/PracticeLog";
 import {
@@ -58,10 +48,13 @@ import {
   readStorage,
   writeStorage,
 } from "./utils/workoutTimer";
-import SessionBuilderDrawer from "./components/SessionPlan";
-import StudentManager from "./components/StudentManager";
+import SessionPlan from "./components/SessionPlan";
+import { practiceExercises } from "./data/coachingPacks";
+import Clients from "./components/Clients";
+import TeachingLibrary from "./components/TeachingLibrary";
+import { localDate } from "./utils/practiceLog";
 import QuickAddDrillModal from "./components/QuickAddDrillModal";
-import FeedbackQrModal from "./components/FeedbackQrModal";
+const FeedbackQrModal = lazy(() => import("./components/FeedbackQrModal"));
 import SyncModal from "./components/SyncModal";
 
 const Card = ({ children, className = "" }) => (
@@ -74,8 +67,8 @@ const Card = ({ children, className = "" }) => (
 
 export default function TrainerApp() {
   // Navigation & UI States
-  const [activeTab, setActiveTab] = useState("sessions");
-  const [libraryView, setLibraryView] = useState("atlas");
+  const [activeTab, setActiveTab] = useState("library");
+  const [libraryView, setLibraryView] = useState("home");
   const [selectedTopicId, setSelectedTopicId] = useState(null);
   const [practiceEntries, setPracticeEntries] = useState(() =>
     cleanPracticeEntries(readStorage(PRACTICE_LOG_KEY, [])),
@@ -88,7 +81,60 @@ export default function TrainerApp() {
     setPracticeEntries(value);
     return true;
   };
-  const [coachView, setCoachView] = useState("pathway");
+  const [coachView, setCoachView] = useState("students");
+  const [selectedClient, setSelectedClient] = useState(null);
+  const [catalog, setCatalog] = useState({
+    query: "",
+    tab: "Concepts",
+    onlySaved: false,
+    entry: null,
+  });
+  const freshDraft = () => ({
+    available: 60,
+    clientId: "",
+    assignmentId: null,
+    name: "",
+    date: localDate(),
+  });
+  const [draft, setDraft] = useState(() => ({
+    ...freshDraft(),
+    ...readStorage("boulder_session_details", {}),
+  }));
+  useEffect(() => {
+    writeStorage("boulder_session_details", draft);
+  }, [draft]);
+  const changeDraft = (patch) => setDraft((d) => ({ ...d, ...patch }));
+  const schedule = () => {
+    if (
+      !students.some((c) => c.id === draft.clientId) ||
+      !sessionItems.length ||
+      !draft.name.trim()
+    )
+      return false;
+    const id = draft.assignmentId || crypto.randomUUID();
+    const snapshot = {
+      id,
+      name: draft.name.trim(),
+      date: draft.date,
+      available: draft.available,
+      items: sessionItems.map((item) => ({ ...item })),
+    };
+    setStudents((all) =>
+      all.map((c) =>
+        c.id === draft.clientId
+          ? {
+              ...c,
+              sessions: [
+                ...(c.sessions || []).filter((s) => s.id !== id),
+                snapshot,
+              ],
+            }
+          : c,
+      ),
+    );
+    changeDraft({ assignmentId: id });
+    return true;
+  };
   const [selectedSessionId, setSelectedSessionId] = useState(null);
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
@@ -102,15 +148,11 @@ export default function TrainerApp() {
       JSON.stringify(sessionBookmarks),
     );
   }, [sessionBookmarks]);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [selectedTag, setSelectedTag] = useState(null);
-  const [onlyFavorites, setOnlyFavorites] = useState(false);
 
   // Accordion States
   const [expandedCourse, setExpandedCourse] = useState("c1");
   const [expandedDay, setExpandedDay] = useState(1);
   const [expandedDrills, setExpandedDrills] = useState({});
-  const [expandedConcept, setExpandedConcept] = useState(null);
 
   // Persistent States (localStorage)
   const [customDrills, setCustomDrills] = useState(() => {
@@ -174,38 +216,7 @@ export default function TrainerApp() {
   const [students, setStudents] = useState(() => {
     try {
       const saved = localStorage.getItem("boulder_students");
-      return saved
-        ? JSON.parse(saved)
-        : [
-            {
-              id: "stud_1",
-              name: "Sarah Jenkins",
-              className: "Technique Course 1",
-              goal: "Footwork precision & stop full crimping",
-              skills: { sk_silent: "mastered", sk_sticky: "practicing" },
-              notes: [
-                {
-                  id: "n1",
-                  date: "Oct 2",
-                  text: "Clean footwork on slabs! Remind her to keep thumb open on crimps.",
-                },
-              ],
-            },
-            {
-              id: "stud_2",
-              name: "Marc Torres",
-              className: "Technique Course 1",
-              goal: "Overhangs & turning in",
-              skills: { sk_turnin: "practicing" },
-              notes: [
-                {
-                  id: "n2",
-                  date: "Oct 2",
-                  text: "Tends to climb frontally. Twist-Lock drill helped save arm energy.",
-                },
-              ],
-            },
-          ];
+      return saved ? JSON.parse(saved) : [];
     } catch {
       return [];
     }
@@ -284,7 +295,7 @@ export default function TrainerApp() {
 
   // Merge default + custom drills
   const allDrills = useMemo(() => {
-    return [...customDrills, ...INITIAL_DATABASE.drills];
+    return [...customDrills, ...INITIAL_DATABASE.drills, ...practiceExercises];
   }, [customDrills]);
 
   // --- FAVORITES TOGGLE ---
@@ -325,22 +336,55 @@ export default function TrainerApp() {
   };
 
   const clearSession = () => {
+    if (
+      !window.confirm(
+        "Clear the current session draft? Saved plans and client sessions are kept.",
+      )
+    )
+      return;
     setSessionItems([]);
+    setDraft(freshDraft());
   };
 
   const saveSessionTemplate = (name) => {
-    const newTmpl = { name, items: sessionItems };
+    if (
+      savedTemplates.some((t) => t.name === name) &&
+      !window.confirm("Replace the saved plan with this name?")
+    )
+      return false;
+    const newTmpl = { name, available: draft.available, items: sessionItems };
     setSavedTemplates((prev) => [
       ...prev.filter((t) => t.name !== name),
       newTmpl,
     ]);
+    return true;
   };
 
-  const loadSessionTemplate = (tmpl) => {
-    setSessionItems(tmpl.items.map((i) => ({ ...i, completed: false })));
+  const loadSessionTemplate = (tmpl, clientId = "") => {
+    if (
+      sessionItems.length &&
+      !window.confirm("Replace the current session draft with this plan?")
+    )
+      return false;
+    setDraft({
+      ...freshDraft(),
+      available: tmpl.available || 60,
+      name: tmpl.name,
+      clientId,
+      assignmentId: clientId ? tmpl.id : null,
+      date: tmpl.date || localDate(),
+    });
+    setSessionItems(
+      tmpl.items.map((i) => ({
+        ...i,
+        completed: clientId ? Boolean(i.completed) : false,
+      })),
+    );
+    return true;
   };
 
   const deleteSessionTemplate = (name) => {
+    if (!window.confirm("Delete this saved plan?")) return;
     setSavedTemplates((prev) => prev.filter((t) => t.name !== name));
   };
 
@@ -353,98 +397,19 @@ export default function TrainerApp() {
   };
 
   // --- SEARCH & FILTER LOGIC ---
-  const filteredConcepts = useMemo(() => {
-    return INITIAL_DATABASE.concepts.filter((c) => {
-      if (onlyFavorites && !favorites.includes(c.id)) return false;
-      if (selectedTag && (!c.tags || !c.tags.includes(selectedTag)))
-        return false;
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        return (
-          c.title.toLowerCase().includes(q) ||
-          c.desc.toLowerCase().includes(q) ||
-          c.category.toLowerCase().includes(q)
-        );
-      }
-      return true;
-    });
-  }, [searchQuery, selectedTag, onlyFavorites, favorites]);
-
-  const filteredDrills = useMemo(() => {
-    return allDrills.filter((d) => {
-      if (onlyFavorites && !favorites.includes(d.id)) return false;
-      if (selectedTag && (!d.tags || !d.tags.includes(selectedTag)))
-        return false;
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        return (
-          d.title.toLowerCase().includes(q) ||
-          d.desc.toLowerCase().includes(q) ||
-          d.focus.toLowerCase().includes(q) ||
-          (d.execution &&
-            d.execution.some((e) => e.toLowerCase().includes(q))) ||
-          (d.tags && d.tags.some((t) => t.toLowerCase().includes(q)))
-        );
-      }
-      return true;
-    });
-  }, [allDrills, searchQuery, selectedTag, onlyFavorites, favorites]);
-
   const navigate = (tab) => {
+    if (tab === "library") {
+      setLibraryView("home");
+      setCatalog((c) => ({ ...c, entry: null }));
+    }
+    if (tab === "coach") {
+      setCoachView("students");
+      setSelectedClient(null);
+    }
     setActiveTab(tab);
-    setSearchQuery("");
-    setSelectedTag(null);
-    setOnlyFavorites(false);
     setSelectedSessionId(null);
     setActiveTimerConfig(null);
   };
-  const renderTopBar = () => (
-    <div className="bt-library-search">
-      <div className="bt-search-input">
-        <Search size={19} />
-        <input
-          aria-label="Search the library"
-          placeholder="Search drills, movement, tags…"
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-        />
-        {searchQuery && (
-          <button aria-label="Clear search" onClick={() => setSearchQuery("")}>
-            <X size={17} />
-          </button>
-        )}
-      </div>
-      <button
-        className={
-          onlyFavorites ? "bt-icon-button is-active" : "bt-icon-button"
-        }
-        aria-label="Show favorites only"
-        aria-pressed={onlyFavorites}
-        onClick={() => setOnlyFavorites((v) => !v)}
-      >
-        <Star size={19} fill={onlyFavorites ? "currentColor" : "none"} />
-      </button>
-      <div className="bt-tag-row">
-        <button
-          className={!selectedTag ? "is-active" : ""}
-          onClick={() => setSelectedTag(null)}
-        >
-          All topics
-        </button>
-        {DEFAULT_TAGS.map((tag) => (
-          <button
-            key={tag}
-            className={selectedTag === tag ? "is-active" : ""}
-            onClick={() => setSelectedTag(selectedTag === tag ? null : tag)}
-          >
-            {tag.replace("#", "")}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-
-  // --- DRILL CARD COMPONENT ---
   const renderDrillCard = (d) => {
     const isExpanded = expandedDrills[d.id];
     const isFav = favorites.includes(d.id);
@@ -507,6 +472,11 @@ export default function TrainerApp() {
 
               <button
                 onClick={() => toggleDrill(d.id)}
+                aria-label={
+                  isExpanded
+                    ? "Collapse exercise details"
+                    : "Expand exercise details"
+                }
                 className="text-blue-500 bg-blue-50 p-1.5 rounded-full hover:bg-blue-100 ml-0.5"
               >
                 {isExpanded ? (
@@ -526,9 +496,15 @@ export default function TrainerApp() {
                   key={t}
                   onClick={(e) => {
                     e.stopPropagation();
-                    setSelectedTag(t);
+                    setCatalog({
+                      sport: d.sport,
+                      tab: "Exercises",
+                      query: t,
+                      onlySaved: false,
+                      entry: null,
+                    });
                     setActiveTab("library");
-                    setLibraryView("drills");
+                    setLibraryView("home");
                   }}
                   className="text-[10px] bg-slate-100 text-slate-500 hover:bg-slate-200 px-2 py-0.5 rounded"
                 >
@@ -643,13 +619,16 @@ export default function TrainerApp() {
   };
   const exploreAtlas = (id = null) => {
     setSelectedTopicId(id);
-    setLibraryView("atlas");
+    setLibraryView(id ? "atlas" : "home");
     setActiveTab("library");
   };
   const renderAtlas = () => (
     <MovementAtlas
       selectedId={selectedTopicId}
-      onSelect={setSelectedTopicId}
+      onSelect={(id) => {
+        setSelectedTopicId(id);
+        if (!id) setLibraryView("home");
+      }}
       entries={practiceEntries}
       onUpdateEntries={updatePracticeEntries}
       onBackup={() => setIsSyncModalOpen(true)}
@@ -840,158 +819,6 @@ export default function TrainerApp() {
   );
 
   // --- RENDER CONCEPTS TAB ---
-  const renderConcepts = () => (
-    <div className="p-4 pb-28 max-w-md mx-auto space-y-4">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Lightbulb className="text-emerald-600" size={22} />
-          <h2 className="text-xl font-bold text-slate-800">Concept Library</h2>
-        </div>
-        <span className="text-xs text-slate-500">
-          {filteredConcepts.length} concepts
-        </span>
-      </div>
-
-      <div className="space-y-3">
-        {filteredConcepts.map((c) => {
-          const isExpanded = expandedConcept === c.id;
-          const isFav = favorites.includes(c.id);
-          const inSession = sessionItems.some((i) => i.id === c.id);
-          const associatedDrills = c.drillIds
-            ? allDrills.filter((d) => c.drillIds.includes(d.id))
-            : [];
-
-          return (
-            <Card
-              key={c.id}
-              className={`transition-all border-t-4 ${isExpanded ? "border-t-emerald-600 shadow-md ring-1 ring-emerald-100" : "border-t-emerald-400"}`}
-            >
-              <div className="p-4">
-                <div className="flex justify-between items-start">
-                  <button
-                    onClick={() => setExpandedConcept(isExpanded ? null : c.id)}
-                    className="text-left flex-1"
-                  >
-                    <h3 className="font-bold text-base text-slate-800">
-                      {c.title}
-                    </h3>
-                    <span className="inline-block bg-slate-100 text-slate-600 text-[10px] px-2 py-0.5 rounded mt-1 font-medium">
-                      {c.category}
-                    </span>
-                  </button>
-
-                  <div className="flex items-center gap-1 shrink-0">
-                    <button
-                      onClick={() => toggleFavorite(c.id)}
-                      className={`p-1.5 rounded-lg ${isFav ? "text-amber-500 bg-amber-50" : "text-slate-300 hover:text-slate-500"}`}
-                      title={isFav ? "Remove Favorite" : "Favorite Concept"}
-                    >
-                      <Star size={16} fill={isFav ? "currentColor" : "none"} />
-                    </button>
-                    <button
-                      onClick={() => addToSession(c, "concept")}
-                      className={`p-1.5 rounded-lg ${inSession ? "text-emerald-700 bg-emerald-100" : "text-slate-500 hover:bg-slate-100"}`}
-                      title="Add to Daily Session Plan"
-                    >
-                      <Plus size={16} />
-                    </button>
-                    <button
-                      onClick={() =>
-                        setExpandedConcept(isExpanded ? null : c.id)
-                      }
-                      className={`p-1.5 rounded-full ${isExpanded ? "text-emerald-700 bg-emerald-100" : "text-slate-400 bg-slate-50"}`}
-                    >
-                      {isExpanded ? (
-                        <ChevronDown size={16} />
-                      ) : (
-                        <ChevronRight size={16} />
-                      )}
-                    </button>
-                  </div>
-                </div>
-
-                <p className="text-xs text-slate-600 whitespace-pre-line leading-relaxed mt-2.5">
-                  {c.desc}
-                </p>
-              </div>
-
-              {isExpanded && associatedDrills.length > 0 && (
-                <div className="px-4 pb-4 pt-2 border-t border-slate-100 bg-slate-50/60">
-                  <h4 className="font-semibold text-slate-800 text-xs mb-2.5 flex items-center gap-1.5">
-                    <Dumbbell size={14} className="text-blue-500" /> Apply this
-                    concept with these drills:
-                  </h4>
-                  <div className="space-y-2">
-                    {associatedDrills.map((d) => (
-                      <div
-                        key={d.id}
-                        className="bg-white p-2.5 rounded-lg border border-slate-200 shadow-sm flex items-center justify-between gap-2"
-                      >
-                        <div className="min-w-0">
-                          <span className="font-semibold text-slate-700 text-xs block truncate">
-                            {d.title}
-                          </span>
-                          <span className="text-[10px] text-slate-400">
-                            {d.focus}
-                          </span>
-                        </div>
-                        <button
-                          onClick={() => {
-                            setActiveTab("library");
-                            setLibraryView("drills");
-                            setExpandedDrills({ [d.id]: true });
-                            setSearchQuery(d.title);
-                          }}
-                          className="text-[11px] font-semibold text-blue-600 bg-blue-50 hover:bg-blue-100 px-2.5 py-1.5 rounded transition-colors flex items-center gap-1 shrink-0"
-                        >
-                          <Play size={10} /> View Drill
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </Card>
-          );
-        })}
-      </div>
-    </div>
-  );
-
-  // --- RENDER DRILLS TAB ---
-  const renderDrills = () => (
-    <div className="p-4 pb-28 max-w-md mx-auto space-y-4">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Dumbbell className="text-blue-600" size={22} />
-          <h2 className="text-xl font-bold text-slate-800">
-            Drills & Exercises
-          </h2>
-        </div>
-        <button
-          onClick={() => setIsQuickAddOpen(true)}
-          className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg flex items-center gap-1 shadow-sm"
-        >
-          <Plus size={15} /> Quick Add Drill
-        </button>
-      </div>
-
-      <div className="space-y-3">
-        {filteredDrills.length > 0 ? (
-          filteredDrills.map(renderDrillCard)
-        ) : (
-          <div className="text-center py-12 text-slate-500 bg-white rounded-xl border border-slate-200 p-6">
-            <p className="font-semibold">No drills match your filter.</p>
-            <p className="text-xs text-slate-400 mt-1">
-              Try clearing your search query or selecting "All" tags.
-            </p>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-
-  // --- RENDER TOOLS TAB ---
   const renderTools = () => (
     <div className="p-4 pb-28 max-w-md mx-auto space-y-4">
       <div className="flex items-center justify-between">
@@ -1116,14 +943,10 @@ export default function TrainerApp() {
   };
   return (
     <AppShell
-      active={activeTab}
+      active={activeTab === "sessions" ? "library" : activeTab}
       onNavigate={navigate}
       planCount={sessionItems.length}
       onOpenPlan={() => setIsSessionDrawerOpen(true)}
-      onTeaching={() => {
-        setActiveTab("coach");
-        setCoachView("pathway");
-      }}
     >
       {activeTab === "sessions" &&
         (selectedSession ? (
@@ -1131,11 +954,39 @@ export default function TrainerApp() {
             session={selectedSession}
             drills={selectedDrills}
             renderDrill={renderDrillCard}
-            onBack={() => setSelectedSessionId(null)}
+            onBack={() => {
+              setSelectedSessionId(null);
+              setActiveTab("library");
+              setLibraryView("home");
+            }}
             onAdd={() => {
               setSessionItems((items) =>
                 appendSessionItems(items, selectedDrills),
               );
+              setIsSessionDrawerOpen(true);
+            }}
+            onUseBlocks={() => {
+              const blocks = selectedSession.blocks.map((block, index) => ({
+                id: selectedSession.id + "-block-" + index,
+                type: "activity",
+                title: block.title,
+                minutes: block.minutes,
+                focus: selectedSession.title,
+                completed: false,
+              }));
+              if (
+                sessionItems.length &&
+                !window.confirm(
+                  "Replace the current draft with this session outline?",
+                )
+              )
+                return;
+              setSessionItems(blocks);
+              changeDraft({
+                available: selectedSession.minutes,
+                name: selectedSession.title,
+                assignmentId: null,
+              });
               setIsSessionDrawerOpen(true);
             }}
             onTime={() =>
@@ -1147,6 +998,15 @@ export default function TrainerApp() {
           />
         ) : (
           <SessionLibrary
+            initialFilter="saved"
+            onBack={() => {
+              setActiveTab("library");
+              setLibraryView("home");
+            }}
+            onTeaching={() => {
+              setActiveTab("library");
+              setLibraryView("pathway");
+            }}
             templates={savedTemplates}
             bookmarks={sessionBookmarks}
             onBookmark={(id) =>
@@ -1158,12 +1018,17 @@ export default function TrainerApp() {
             }
             onSelect={setSelectedSessionId}
             onLoadTemplate={(template) => {
-              loadSessionTemplate(template);
-              setIsSessionDrawerOpen(true);
+              if (loadSessionTemplate(template)) setIsSessionDrawerOpen(true);
             }}
             onBuild={() => {
               navigate("library");
-              setLibraryView("drills");
+              setCatalog((c) => ({
+                ...c,
+                tab: "Exercises",
+                query: "",
+                onlySaved: false,
+                entry: null,
+              }));
             }}
             planCount={sessionItems.length}
             onOpenPlan={() => setIsSessionDrawerOpen(true)}
@@ -1171,44 +1036,47 @@ export default function TrainerApp() {
         ))}
       {activeTab === "library" && (
         <div className="bt-page">
-          {libraryView !== "atlas" && (
-            <div className="bt-page-heading">
-              <p className="bt-eyebrow">Move with intention</p>
-              <h1>Your climbing library.</h1>
-              <p>
-                Find a drill. Understand a movement. Build a better session.
-              </p>
-            </div>
+          {libraryView === "home" && (
+            <TeachingLibrary
+              drills={allDrills}
+              favorites={favorites}
+              toggleFavorite={toggleFavorite}
+              draft={draft}
+              onOpenPlan={() => setIsSessionDrawerOpen(true)}
+              onAdd={addToSession}
+              sessionItems={sessionItems}
+              renderDrill={renderDrillCard}
+              expandDrill={(id) => setExpandedDrills({ [id]: true })}
+              onStudy={exploreAtlas}
+              onSession={(id) => {
+                setSelectedSessionId(id);
+                setActiveTab("sessions");
+              }}
+              onCatalog={() => {
+                setSelectedSessionId(null);
+                setActiveTab("sessions");
+              }}
+              onCourses={() => setLibraryView("courses")}
+              onPathway={() => setLibraryView("pathway")}
+              onCreate={() => setIsQuickAddOpen(true)}
+              state={catalog}
+              setState={setCatalog}
+            />
           )}
-          <div className="bt-filter-row">
-            {[
-              ["atlas", "Movement atlas"],
-              ["drills", "Drills"],
-              ["concepts", "Quick concepts"],
-              ["courses", "Gym courses"],
-            ].map(([id, label]) => (
-              <button
-                key={id}
-                className={libraryView === id ? "is-active" : ""}
-                aria-pressed={libraryView === id}
-                onClick={() => {
-                  setLibraryView(id);
-                  setSearchQuery("");
-                }}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          {!["courses", "pathway", "atlas"].includes(libraryView) &&
-            renderTopBar()}
           {libraryView === "atlas" && renderAtlas()}
-          <div className="bt-legacy">
-            {libraryView === "drills" && renderDrills()}
-            {libraryView === "concepts" && renderConcepts()}
-            {libraryView === "courses" && renderCourses()}
-            {libraryView === "pathway" && renderPathway()}
-          </div>
+          {["courses", "pathway"].includes(libraryView) && (
+            <>
+              <button
+                className="bt-back-button"
+                onClick={() => setLibraryView("home")}
+              >
+                ‹ Back to library
+              </button>
+              <div className="bt-legacy">
+                {libraryView === "courses" ? renderCourses() : renderPathway()}
+              </div>
+            </>
+          )}
         </div>
       )}
       {activeTab === "timer" &&
@@ -1231,29 +1099,33 @@ export default function TrainerApp() {
         ))}
       {activeTab === "coach" && (
         <div className="bt-page">
-          <div className="bt-page-heading">
-            <p className="bt-eyebrow">A better session, together</p>
-            <h1>Your coach corner.</h1>
-            <p>Keep your students, plans and floor tools close.</p>
-          </div>
-          <div className="bt-filter-row">
-            {[
-              ["pathway", "Teaching levels"],
-              ["log", "Practice log"],
-              ["tools", "Toolkit"],
-              ["students", "Students"],
-            ].map(([id, label]) => (
-              <button
-                key={id}
-                className={coachView === id ? "is-active" : ""}
-                aria-pressed={coachView === id}
-                onClick={() => setCoachView(id)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          <div className="bt-legacy">
+          {(!selectedClient || coachView !== "students") && (
+            <header className="cw-hero">
+              <div className="bt-eyebrow">
+                <Users size={16} /> Coaching workspace
+              </div>
+              <h1>Clients</h1>
+              <p>Session plans, observations and goals on this device.</p>
+            </header>
+          )}
+          {(!selectedClient || coachView !== "students") && (
+            <div className="cw-tabs">
+              {[
+                ["students", "Clients"],
+                ["log", "Practice log"],
+                ["tools", "Tools & backup"],
+              ].map(([id, label]) => (
+                <button
+                  key={id}
+                  aria-pressed={coachView === id}
+                  onClick={() => setCoachView(id)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+          <div className={coachView === "students" ? "" : "bt-legacy"}>
             {coachView === "log" ? (
               <PracticeLog
                 entries={practiceEntries}
@@ -1261,12 +1133,43 @@ export default function TrainerApp() {
                 onOpenTopic={exploreAtlas}
                 onBackup={() => setIsSyncModalOpen(true)}
               />
-            ) : coachView === "pathway" ? (
-              renderPathway()
             ) : coachView === "students" ? (
-              <StudentManager
-                students={students}
-                onUpdateStudents={setStudents}
+              <Clients
+                clients={students}
+                setClients={setStudents}
+                selected={selectedClient}
+                onSelect={setSelectedClient}
+                onOpenPlan={() => {
+                  if (
+                    draft.clientId &&
+                    draft.clientId !== selectedClient &&
+                    sessionItems.length &&
+                    !window.confirm(
+                      "Use the current draft for this client? The original scheduled session will be kept.",
+                    )
+                  )
+                    return;
+                  if (draft.clientId !== selectedClient)
+                    changeDraft({
+                      clientId: selectedClient,
+                      assignmentId: null,
+                    });
+                  const sport =
+                    students.find((c) => c.id === selectedClient)?.sport ||
+                    "Bouldering";
+                  setCatalog((c) => ({
+                    ...c,
+                    sport,
+                    query: "",
+                    entry: null,
+                    onlySaved: false,
+                  }));
+                  setIsSessionDrawerOpen(true);
+                }}
+                onLoad={(session) => {
+                  if (loadSessionTemplate(session, selectedClient))
+                    setIsSessionDrawerOpen(true);
+                }}
               />
             ) : (
               renderTools()
@@ -1290,14 +1193,41 @@ export default function TrainerApp() {
           />
         )}
 
-        <SessionBuilderDrawer
+        <SessionPlan
           isOpen={isSessionDrawerOpen}
           onBrowse={() => {
             setIsSessionDrawerOpen(false);
             navigate("library");
-            setLibraryView("drills");
+            setCatalog((c) => ({
+              ...c,
+              tab: "Exercises",
+              query: "",
+              onlySaved: false,
+              entry: null,
+            }));
           }}
           sessionItems={sessionItems}
+          draft={draft}
+          onDraftChange={changeDraft}
+          clients={students}
+          onSchedule={schedule}
+          onInsert={(item) => setSessionItems((items) => [...items, item])}
+          onMinutes={(id, value) => {
+            if (
+              value !== "" &&
+              (!Number.isInteger(Number(value)) ||
+                Number(value) < 0 ||
+                Number(value) > 1440)
+            )
+              return;
+            setSessionItems((items) =>
+              items.map((i) =>
+                i.id === id
+                  ? { ...i, minutes: value === "" ? "" : Number(value) }
+                  : i,
+              ),
+            );
+          }}
           onRemoveItem={removeFromSession}
           onToggleComplete={toggleSessionItemComplete}
           onClearSession={clearSession}
@@ -1323,7 +1253,7 @@ export default function TrainerApp() {
             openTimer({
               config: {
                 ...modeConfig("countdown"),
-                duration: item.timerSeconds || 180,
+                duration: item.timerSeconds || Number(item.minutes) * 60 || 180,
                 intro: 0,
               },
               title: item.title,
@@ -1338,6 +1268,7 @@ export default function TrainerApp() {
 
         {isQuickAddOpen && (
           <QuickAddDrillModal
+            sport={catalog.sport || "Bouldering"}
             onSaveDrill={(newDrill) =>
               setCustomDrills((prev) => [newDrill, ...prev])
             }
@@ -1346,7 +1277,9 @@ export default function TrainerApp() {
         )}
 
         {isFeedbackQrOpen && (
-          <FeedbackQrModal onClose={() => setIsFeedbackQrOpen(false)} />
+          <Suspense fallback={<p role="status">Opening QR code…</p>}>
+            <FeedbackQrModal onClose={() => setIsFeedbackQrOpen(false)} />
+          </Suspense>
         )}
 
         {isSyncModalOpen && (

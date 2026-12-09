@@ -109,7 +109,7 @@ export default function MovementAtlas({
     <article className="bt-atlas bt-topic-detail" key={topic.id}>
       <button className="bt-back-button" onClick={() => onSelect(null)}>
         <ArrowLeft size={18} />
-        Movement atlas
+        Back to library
       </button>
       <header className="bt-topic-heading">
         <p className="bt-eyebrow">{topic.category} · movement study</p>

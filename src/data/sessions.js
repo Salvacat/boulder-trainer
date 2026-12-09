@@ -3,6 +3,8 @@ import { DEFAULT_CONFIG } from "../utils/workoutTimer.js";
 
 import { COACHING_SESSIONS } from "./coachingPathway.js";
 
+import { practiceSessions } from "./coachingPacks.js";
+
 export const TRAINING_SESSIONS = [
   {
     id: "body-tension",
@@ -50,6 +52,7 @@ export const TRAINING_SESSIONS = [
     ],
   },
   ...COACHING_SESSIONS,
+  ...practiceSessions,
 ];
 
 export function sessionTimerConfig(session) {

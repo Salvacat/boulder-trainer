@@ -1,16 +1,8 @@
-import {
-  Mountain,
-  LayoutGrid,
-  BookOpen,
-  Timer,
-  Users,
-  Bookmark,
-} from "lucide-react";
+import { Mountain, BookOpen, Timer, Users, Bookmark } from "lucide-react";
 const destinations = [
-  ["sessions", "Sessions", LayoutGrid],
   ["library", "Library", BookOpen],
   ["timer", "Timer", Timer],
-  ["coach", "Coach", Users],
+  ["coach", "Clients", Users],
 ];
 export default function AppShell({
   active,
@@ -42,7 +34,7 @@ export default function AppShell({
       <aside className="bt-sidebar">
         <button
           className="bt-brand"
-          onClick={() => onNavigate("sessions")}
+          onClick={() => onNavigate("library")}
           aria-label="Boulder Trainer home"
         >
           <span className="bt-brand-icon">
@@ -61,7 +53,7 @@ export default function AppShell({
         <header className="bt-app-header">
           <button
             className="bt-brand"
-            onClick={() => onNavigate("sessions")}
+            onClick={() => onNavigate("library")}
             aria-label="Boulder Trainer home"
           >
             <span className="bt-brand-icon">
@@ -73,14 +65,15 @@ export default function AppShell({
           </button>
           <span className="bt-header-context">
             {destinations.find((x) => x[0] === active)?.[1]}{" "}
-            <span className="bt-context-line" /> Train with intention
+            <span className="bt-context-line" /> Coaching workspace
           </span>
           <button
             className="bt-plan-button"
             aria-label={`Open my session plan, ${planCount} items`}
             onClick={onOpenPlan}
           >
-            <Bookmark size={21} />
+            <Bookmark size={18} />
+            <strong>Session plan</strong>
             {planCount > 0 && <span>{planCount}</span>}
           </button>
         </header>

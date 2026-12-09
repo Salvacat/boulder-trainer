@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
-import { X, Plus, Check, Dumbbell, Tag } from 'lucide-react';
+import { X, Check, Dumbbell } from 'lucide-react';
 import { DEFAULT_TAGS } from '../data/initialData';
 
-export default function QuickAddDrillModal({ onSaveDrill, onClose }) {
+export default function QuickAddDrillModal({ onSaveDrill, onClose, sport = "Bouldering" }) {
   const [title, setTitle] = useState('');
-  const [focus, setFocus] = useState('Footwork & Positioning');
-  const [selectedTags, setSelectedTags] = useState(['#footwork']);
+  const [focus, setFocus] = useState('');
+  const [selectedTags, setSelectedTags] = useState([]);
   const [timerSeconds, setTimerSeconds] = useState('');
   const [setup, setSetup] = useState('');
   const [desc, setDesc] = useState('');
@@ -35,11 +35,12 @@ export default function QuickAddDrillModal({ onSaveDrill, onClose }) {
     const newDrill = {
       id: 'custom_drill_' + Date.now(),
       title: title.trim(),
+      sport,
       focus: focus.trim() || 'Technique Exercise',
       tags: selectedTags,
       timerSeconds: timerSeconds ? Number(timerSeconds) : null,
       desc: desc.trim() || 'Custom floor drill created by trainer.',
-      setup: setup.trim() || 'Any suitable boulder problem.',
+      setup: setup.trim() || 'Choose a suitable space.',
       execution: executionSteps.length > 0 ? executionSteps : ['Execute the movement with control.'],
       mistakes: mistakes.length > 0 ? mistakes : ['Rushing the movement.'],
       isCustom: true
@@ -56,7 +57,7 @@ export default function QuickAddDrillModal({ onSaveDrill, onClose }) {
         <header className="p-4 bg-slate-900 text-white flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Dumbbell className="text-emerald-400" size={20} />
-            <h3 className="font-bold text-base">Quick Add Drill Creator</h3>
+            <h3 className="font-bold text-base">Create exercise</h3>
           </div>
           <button onClick={onClose} className="p-1 text-slate-400 hover:text-white">
             <X size={20} />
@@ -105,7 +106,7 @@ export default function QuickAddDrillModal({ onSaveDrill, onClose }) {
           <div>
             <label className="block font-bold text-slate-700 mb-1">Tags</label>
             <div className="flex flex-wrap gap-1.5">
-              {DEFAULT_TAGS.map(tag => (
+              {(sport === "Bouldering" ? DEFAULT_TAGS : ["#warmup", "#technique", "#awareness", "#group", "#recovery"]).map(tag => (
                 <button
                   type="button"
                   key={tag}
